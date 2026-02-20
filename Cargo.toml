@@ -28,7 +28,7 @@ license      = "MIT"
 readme       = "README.md"
 repository   = "https://github.com/0xMiden/miden-node"
 rust-version = "1.90"
-version      = "0.13.0"
+version      = "0.14.0"
 
 # Optimize the cryptography for faster tests involving account creation.
 [profile.test.package.miden-crypto]
@@ -36,28 +36,28 @@ opt-level = 2
 
 [workspace.dependencies]
 # Workspace crates.
-miden-node-block-producer   = { path = "crates/block-producer", version = "0.13" }
-miden-node-grpc-error-macro = { path = "crates/grpc-error-macro", version = "0.13" }
-miden-node-ntx-builder      = { path = "crates/ntx-builder", version = "0.13" }
-miden-node-proto            = { path = "crates/proto", version = "0.13" }
-miden-node-proto-build      = { path = "proto", version = "0.13" }
-miden-node-rpc              = { path = "crates/rpc", version = "0.13" }
-miden-node-store            = { path = "crates/store", version = "0.13" }
+miden-node-block-producer   = { path = "crates/block-producer", version = "0.14" }
+miden-node-grpc-error-macro = { path = "crates/grpc-error-macro", version = "0.14" }
+miden-node-ntx-builder      = { path = "crates/ntx-builder", version = "0.14" }
+miden-node-proto            = { path = "crates/proto", version = "0.14" }
+miden-node-proto-build      = { path = "proto", version = "0.14" }
+miden-node-rpc              = { path = "crates/rpc", version = "0.14" }
+miden-node-store            = { path = "crates/store", version = "0.14" }
 miden-node-test-macro       = { path = "crates/test-macro" }
-miden-node-utils            = { path = "crates/utils", version = "0.13" }
-miden-node-validator        = { path = "crates/validator", version = "0.13" }
-miden-remote-prover-client  = { path = "crates/remote-prover-client", version = "0.13" }
+miden-node-utils            = { path = "crates/utils", version = "0.14" }
+miden-node-validator        = { path = "crates/validator", version = "0.14" }
+miden-remote-prover-client  = { path = "crates/remote-prover-client", version = "0.14" }
 
-# miden-base aka protocol dependencies. These should be updated in sync.
-miden-block-prover    = { branch = "next", git = "https://github.com/0xMiden/miden-base.git" }
-miden-protocol        = { branch = "next", default-features = false, git = "https://github.com/0xMiden/miden-base.git" }
-miden-standards       = { branch = "next", git = "https://github.com/0xMiden/miden-base.git" }
-miden-testing         = { branch = "next", git = "https://github.com/0xMiden/miden-base.git" }
-miden-tx              = { branch = "next", default-features = false, git = "https://github.com/0xMiden/miden-base.git" }
-miden-tx-batch-prover = { branch = "next", git = "https://github.com/0xMiden/miden-base.git" }
+# miden-base aka protocol dependencies. Using local paths for development.
+miden-block-prover    = { path = "../miden-base/crates/miden-block-prover" }
+miden-protocol        = { default-features = false, path = "../miden-base/crates/miden-protocol" }
+miden-standards       = { path = "../miden-base/crates/miden-standards" }
+miden-testing         = { path = "../miden-base/crates/miden-testing" }
+miden-tx              = { default-features = false, path = "../miden-base/crates/miden-tx" }
+miden-tx-batch-prover = { path = "../miden-base/crates/miden-tx-batch-prover" }
 
-# Other miden dependencies. These should align with those expected by miden-base.
-miden-air = { features = ["std", "testing"], version = "0.20" }
+# Other miden dependencies. Using local path for development.
+miden-air = { features = ["std", "testing"], path = "../miden-vm/air" }
 
 # External dependencies
 anyhow            = { version = "1.0" }
@@ -109,14 +109,6 @@ miden-prover = { path = "../miden-vm/prover" }
 miden-utils-sync = { path = "../miden-vm/crates/utils-sync" }
 miden-verifier = { path = "../miden-vm/verifier" }
 
-[patch."https://github.com/0xMiden/miden-base.git"]
-miden-agglayer = { path = "../miden-base/crates/miden-agglayer" }
-miden-block-prover = { path = "../miden-base/crates/miden-block-prover" }
-miden-protocol = { path = "../miden-base/crates/miden-protocol" }
-miden-standards = { path = "../miden-base/crates/miden-standards" }
-miden-testing = { path = "../miden-base/crates/miden-testing" }
-miden-tx = { path = "../miden-base/crates/miden-tx" }
-miden-tx-batch-prover = { path = "../miden-base/crates/miden-tx-batch-prover" }
 
 # Lints are set to warn for development, which are promoted to errors in CI.
 [workspace.lints.clippy]

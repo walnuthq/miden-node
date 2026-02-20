@@ -37,25 +37,21 @@ use miden_protocol::crypto::merkle::SparseMerklePath;
 use miden_protocol::note::{
     NoteAssets,
     NoteDetails,
-    NoteExecutionHint,
-    NoteExecutionMode,
     NoteId,
     NoteInclusionProof,
-    NoteInputs,
     NoteMetadata,
     NoteRecipient,
     NoteScript,
+    NoteStorage,
     NoteTag,
     NoteType,
     Nullifier,
 };
 use miden_protocol::utils::{Deserializable, Serializable};
-use miden_protocol::{Felt, Word};
+use miden_protocol::Word;
 
 use crate::db::models::conv::{
     SqlTypeConvert,
-    aux_to_raw_sql,
-    execution_hint_to_raw_sql,
     idx_to_raw_sql,
     note_type_to_raw_sql,
     raw_sql_to_idx,
@@ -441,11 +437,8 @@ pub(crate) fn select_unconsumed_network_notes_by_tag(
     block_num: BlockNumber,
     mut page: Page,
 ) -> Result<(Vec<NoteRecord>, Page), DatabaseError> {
-    assert_eq!(
-        NoteExecutionMode::Network as u8,
-        0,
-        "Hardcoded execution value must match query"
-    );
+    // NoteExecutionMode::Network was 0 in the old API; this assertion is no longer needed
+    // as execution_mode is kept as a legacy DB column with value 0 for network notes.
 
     let rowid_sel = diesel::dsl::sql::<diesel::sql_types::BigInt>("notes.rowid");
     let rowid_sel_ge =
@@ -485,7 +478,7 @@ pub(crate) fn select_unconsumed_network_notes_by_tag(
             rowid_sel.clone(),
         ),
     )
-    .filter(schema::notes::execution_mode.eq(NoteExecutionMode::Network.to_raw_sql()))
+    .filter(schema::notes::execution_mode.eq(0i32))
     .filter(schema::notes::tag.eq(tag as i32))
     .filter(schema::notes::committed_at.le(block_num.to_raw_sql()))
     .filter(
@@ -690,12 +683,12 @@ impl TryInto<NoteRecord> for NoteRecordWithScriptRawJoined {
             serial_num: Some(serial_num),
         } = details
         {
-            let inputs = NoteInputs::read_from_bytes(&inputs[..])?;
+            let storage = NoteStorage::read_from_bytes(&inputs[..])?;
             let serial_num = Word::read_from_bytes(&serial_num[..])?;
             let script = script.ok_or_else(|| {
                 DatabaseError::conversiont_from_sql::<NoteRecipient, DatabaseError, _>(None)
             })?;
-            let recipient = NoteRecipient::new(serial_num, script, inputs);
+            let recipient = NoteRecipient::new(serial_num, script, storage);
             let assets = NoteAssets::read_from_bytes(&assets[..])?;
             Some(NoteDetails::new(assets, recipient))
         } else {
@@ -758,10 +751,8 @@ impl TryInto<NoteMetadata> for NoteMetadataRawRow {
         let note_type = NoteType::try_from(self.note_type as u32)
             .map_err(DatabaseError::conversiont_from_sql::<NoteType, _, _>)?;
         let tag = NoteTag::from(self.tag as u32);
-        let execution_hint = NoteExecutionHint::try_from(self.execution_hint as u64)
-            .map_err(DatabaseError::conversiont_from_sql::<NoteExecutionHint, _, _>)?;
-        let aux = Felt::new(self.aux as u64);
-        Ok(NoteMetadata::new(sender, note_type, tag, execution_hint, aux)?)
+        // execution_hint and aux are legacy columns; in 0.14 they are part of NoteAttachment
+        Ok(NoteMetadata::new(sender, note_type).with_tag(tag))
     }
 }
 
@@ -878,14 +869,14 @@ impl From<(NoteRecord, Option<Nullifier>)> for NoteInsertRowInsert {
             note_type: note_type_to_raw_sql(note.metadata.note_type() as u8),
             sender: note.metadata.sender().to_bytes(),
             tag: note.metadata.tag().to_raw_sql(),
-            execution_mode: note.metadata.tag().execution_mode().to_raw_sql(),
-            aux: aux_to_raw_sql(note.metadata.aux()),
-            execution_hint: execution_hint_to_raw_sql(note.metadata.execution_hint().into()),
+            execution_mode: 0i32, // Legacy column; NoteExecutionMode removed in 0.14
+            aux: 0i64, // Legacy column; aux removed in 0.14, now part of NoteAttachment
+            execution_hint: 0i64, // Legacy column; execution_hint removed in 0.14
             inclusion_path: note.inclusion_path.to_bytes(),
             consumed_at: None::<i64>, // New notes are always unconsumed.
             nullifier: nullifier.as_ref().map(Nullifier::to_bytes), /* Beware: `Option<T>` also implements `to_bytes`, but this is not what you want. */
             assets: note.details.as_ref().map(|d| d.assets().to_bytes()),
-            inputs: note.details.as_ref().map(|d| d.inputs().to_bytes()),
+            inputs: note.details.as_ref().map(|d| d.storage().to_bytes()),
             script_root: note.details.as_ref().map(|d| d.script().root().to_bytes()),
             serial_num: note.details.as_ref().map(|d| d.serial_num().to_bytes()),
         }

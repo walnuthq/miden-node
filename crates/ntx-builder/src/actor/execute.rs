@@ -24,7 +24,8 @@ use miden_protocol::transaction::{
     TransactionInputs,
 };
 use miden_protocol::vm::FutureMaybeSend;
-use miden_protocol::{TransactionInputError, Word};
+use miden_protocol::errors::TransactionInputError;
+use miden_protocol::Word;
 use miden_remote_prover_client::remote_prover::tx_prover::RemoteTransactionProver;
 use miden_tx::auth::UnreachableAuth;
 use miden_tx::{

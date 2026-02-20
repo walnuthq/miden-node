@@ -116,6 +116,7 @@ impl AcceptHeaderLayer {
         accept: &str,
         genesis_mode: GenesisNegotiation,
     ) -> Result<(), AcceptHeaderError> {
+        tracing::debug!(accept=%accept, ?genesis_mode, server_genesis=%miden_protocol::Word::to_hex(&self.genesis_commitment), server_versions=%self.supported_versions, "Negotiating Accept header");
         let mut media_types = mediatype::MediaTypeList::new(accept).peekable();
 
         // Its debatable whether an empty header value is valid. Let's err on the side of being
@@ -176,6 +177,7 @@ impl AcceptHeaderLayer {
             if let Some(version) = version
                 && !self.supported_versions.matches(&version)
             {
+                tracing::debug!(%version, supported=%self.supported_versions, "Version mismatch");
                 continue;
             }
 

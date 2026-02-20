@@ -23,7 +23,7 @@ use miden_protocol::account::{
 use miden_protocol::asset::Asset;
 use miden_protocol::block::BlockNumber;
 use miden_protocol::utils::{Deserializable, Serializable};
-use miden_protocol::{Felt, FieldElement, Word};
+use miden_protocol::{Felt, PrimeCharacteristicRing, Word};
 
 use crate::db::models::conv::{SqlTypeConvert, raw_sql_to_nonce};
 use crate::db::schema;

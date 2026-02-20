@@ -33,10 +33,10 @@
 )]
 
 use miden_node_proto::domain::account::NetworkAccountPrefix;
-use miden_protocol::Felt;
+use miden_protocol::{Felt, PrimeField64};
 use miden_protocol::account::{StorageSlotName, StorageSlotType};
 use miden_protocol::block::BlockNumber;
-use miden_protocol::note::{NoteExecutionMode, NoteTag};
+use miden_protocol::note::NoteTag;
 
 #[derive(Debug, thiserror::Error)]
 #[error("failed to convert from database type {from_type} into {into_type}")]
@@ -86,33 +86,6 @@ impl SqlTypeConvert for NetworkAccountPrefix {
     }
     fn to_raw_sql(self) -> Self::Raw {
         i64::from(self.inner())
-    }
-}
-
-impl SqlTypeConvert for NoteExecutionMode {
-    type Raw = i32;
-
-    #[inline(always)]
-    fn from_raw_sql(raw: Self::Raw) -> Result<Self, DatabaseTypeConversionError> {
-        #[derive(Debug, thiserror::Error)]
-        #[error("valid values are 0 or 1 but found {0}")]
-        struct ValueError(i32);
-
-        Ok(match raw {
-            0 => Self::Network,
-            1 => Self::Local,
-            invalid => {
-                return Err(Self::map_err(ValueError(invalid)));
-            },
-        })
-    }
-
-    #[inline(always)]
-    fn to_raw_sql(self) -> Self::Raw {
-        match self {
-            NoteExecutionMode::Network => 0,
-            NoteExecutionMode::Local => 1,
-        }
     }
 }
 
@@ -190,7 +163,7 @@ pub(crate) fn raw_sql_to_nonce(raw: i64) -> Felt {
 }
 #[inline(always)]
 pub(crate) fn nonce_to_raw_sql(nonce: Felt) -> i64 {
-    nonce.as_int() as i64
+    nonce.as_canonical_u64() as i64
 }
 
 #[inline(always)]
@@ -223,11 +196,11 @@ pub(crate) fn execution_hint_to_raw_sql(hint: u64) -> i64 {
 
 #[inline(always)]
 pub(crate) fn raw_sql_to_aux(raw: i64) -> Felt {
-    Felt::try_from(raw as u64).unwrap()
+    Felt::new(raw as u64)
 }
 #[inline(always)]
 pub(crate) fn aux_to_raw_sql(hint: Felt) -> i64 {
-    hint.inner() as i64
+    hint.as_canonical_u64() as i64
 }
 
 #[inline(always)]

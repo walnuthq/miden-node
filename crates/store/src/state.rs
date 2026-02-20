@@ -39,7 +39,8 @@ use miden_protocol::crypto::merkle::smt::{
 use miden_protocol::note::{NoteDetails, NoteId, NoteScript, Nullifier};
 use miden_protocol::transaction::{OutputNote, PartialBlockchain};
 use miden_protocol::utils::Serializable;
-use miden_protocol::{AccountError, Word};
+use miden_protocol::Word;
+use miden_protocol::errors::AccountError;
 use tokio::sync::{Mutex, RwLock, oneshot};
 use tracing::{info, info_span, instrument};
 
@@ -348,7 +349,7 @@ impl State {
                     note_index,
                     note_id: note.id().as_word(),
                     note_commitment: note.commitment(),
-                    metadata: *note.metadata(),
+                    metadata: note.metadata().clone(),
                     details,
                     inclusion_path,
                 };
@@ -1226,6 +1227,9 @@ async fn load_account_tree(
                 // large_smt::StorageError is not `Sync` and hence `context` cannot be called
                 // which we want to and do
                 StateInitializationError::AccountTreeIoError(err.as_report())
+            },
+            LargeSmtError::RootMismatch { .. } | LargeSmtError::StorageNotEmpty => {
+                StateInitializationError::AccountTreeIoError(format!("{e}"))
             },
         })?;
 

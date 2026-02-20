@@ -55,7 +55,9 @@ impl Rpc {
             .await
             .context("Fetching genesis header from store")?;
 
-        api.set_genesis_commitment(genesis.commitment())?;
+        let genesis_commitment = genesis.commitment();
+        info!(target: COMPONENT, genesis_commitment=%miden_protocol::Word::to_hex(&genesis_commitment), "Genesis commitment for Accept header");
+        api.set_genesis_commitment(genesis_commitment)?;
 
         let api_service = api_server::ApiServer::new(api);
         let reflection_service = server::Builder::configure()

@@ -458,7 +458,7 @@ impl BlockProver {
     ) -> Result<BlockProof, BuildBlockError> {
         match self {
             Self::Local(prover) => prover
-                .prove(tx_batches, block_header, block_inputs)
+                .prove(tx_batches, &block_header, block_inputs)
                 .map_err(BuildBlockError::ProveBlockFailed),
             Self::Remote(prover) => prover
                 .prove(tx_batches, block_header, block_inputs)

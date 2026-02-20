@@ -2,7 +2,6 @@ use miden_protocol::crypto::merkle::SparseMerklePath;
 use miden_protocol::note::{
     Note,
     NoteDetails,
-    NoteExecutionHint,
     NoteId,
     NoteInclusionProof,
     NoteMetadata,
@@ -12,7 +11,7 @@ use miden_protocol::note::{
     Nullifier,
 };
 use miden_protocol::utils::{Deserializable, Serializable};
-use miden_protocol::{Felt, Word};
+use miden_protocol::Word;
 use thiserror::Error;
 
 use super::account::NetworkAccountPrefix;
@@ -30,18 +29,14 @@ impl TryFrom<proto::note::NoteMetadata> for NoteMetadata {
         let note_type = NoteType::try_from(u64::from(value.note_type))?;
         let tag = NoteTag::from(value.tag);
 
-        let execution_hint = NoteExecutionHint::try_from(value.execution_hint)?;
-
-        let aux = Felt::try_from(value.aux).map_err(|_| ConversionError::NotAValidFelt)?;
-
-        Ok(NoteMetadata::new(sender, note_type, tag, execution_hint, aux)?)
+        Ok(NoteMetadata::new(sender, note_type).with_tag(tag))
     }
 }
 
 impl From<Note> for proto::note::NetworkNote {
     fn from(note: Note) -> Self {
         Self {
-            metadata: Some(proto::note::NoteMetadata::from(*note.metadata())),
+            metadata: Some(proto::note::NoteMetadata::from(note.metadata().clone())),
             details: NoteDetails::from(note).to_bytes(),
         }
     }
@@ -50,7 +45,7 @@ impl From<Note> for proto::note::NetworkNote {
 impl From<Note> for proto::note::Note {
     fn from(note: Note) -> Self {
         Self {
-            metadata: Some(proto::note::NoteMetadata::from(*note.metadata())),
+            metadata: Some(proto::note::NoteMetadata::from(note.metadata().clone())),
             details: Some(NoteDetails::from(note).to_bytes()),
         }
     }
@@ -60,7 +55,7 @@ impl From<NetworkNote> for proto::note::NetworkNote {
     fn from(note: NetworkNote) -> Self {
         let note = Note::from(note);
         Self {
-            metadata: Some(proto::note::NoteMetadata::from(*note.metadata())),
+            metadata: Some(proto::note::NoteMetadata::from(note.metadata().clone())),
             details: NoteDetails::from(note).to_bytes(),
         }
     }
@@ -71,8 +66,9 @@ impl From<NoteMetadata> for proto::note::NoteMetadata {
         let sender = Some(val.sender().into());
         let note_type = val.note_type() as u32;
         let tag = val.tag().into();
-        let execution_hint: u64 = val.execution_hint().into();
-        let aux = val.aux().into();
+        // execution_hint and aux have been removed from NoteMetadata in v0.14
+        let execution_hint: u64 = 0;
+        let aux: u64 = 0;
 
         proto::note::NoteMetadata {
             sender,
@@ -221,12 +217,10 @@ impl TryFrom<Note> for NetworkNote {
     type Error = NetworkNoteError;
 
     fn try_from(note: Note) -> Result<Self, Self::Error> {
-        if note.is_network_note() {
-            if note.metadata().tag().is_single_target() {
-                Ok(NetworkNote::SingleTarget(SingleTargetNetworkNote(note)))
-            } else {
-                Ok(NetworkNote::MultiTarget(MultiTargetNetworkNote(note)))
-            }
+        if note.metadata().note_type() == NoteType::Public {
+            // In protocol v0.14, single-target vs multi-target distinction was removed
+            // from NoteTag. Treat all public notes as multi-target.
+            Ok(NetworkNote::MultiTarget(MultiTargetNetworkNote(note)))
         } else {
             Err(NetworkNoteError::InvalidExecutionMode(note.metadata().tag()))
         }
@@ -252,7 +246,7 @@ impl TryFrom<Note> for MultiTargetNetworkNote {
     type Error = NetworkNoteError;
 
     fn try_from(note: Note) -> Result<Self, Self::Error> {
-        if note.is_network_note() && !note.metadata().tag().is_single_target() {
+        if note.metadata().note_type() == NoteType::Public {
             Ok(Self(note))
         } else {
             Err(NetworkNoteError::InvalidExecutionMode(note.metadata().tag()))
@@ -311,7 +305,9 @@ impl TryFrom<Note> for SingleTargetNetworkNote {
     type Error = NetworkNoteError;
 
     fn try_from(note: Note) -> Result<Self, Self::Error> {
-        if note.is_network_note() && note.metadata().tag().is_single_target() {
+        // In protocol v0.14, single-target distinction was removed.
+        // This path is kept for compatibility but won't be used by the current NetworkNote logic.
+        if note.metadata().note_type() == NoteType::Public {
             Ok(Self(note))
         } else {
             Err(NetworkNoteError::InvalidExecutionMode(note.metadata().tag()))

@@ -356,11 +356,11 @@ impl api_server::Api for RpcService {
         let stripped_outputs = tx.output_notes().iter().map(|note| match note {
             OutputNote::Full(note) => {
                 let mut mast = note.script().mast().clone();
-                Arc::make_mut(&mut mast).strip_decorators();
+                Arc::make_mut(&mut mast).clear_debug_info();
                 let script = NoteScript::from_parts(mast, note.script().entrypoint());
                 let recipient =
-                    NoteRecipient::new(note.serial_num(), script, note.inputs().clone());
-                let new_note = Note::new(note.assets().clone(), *note.metadata(), recipient);
+                    NoteRecipient::new(note.serial_num(), script, note.storage().clone());
+                let new_note = Note::new(note.assets().clone(), note.metadata().clone(), recipient);
                 OutputNote::Full(new_note)
             },
             other => other.clone(),
@@ -419,11 +419,11 @@ impl api_server::Api for RpcService {
             .map(|note| match note {
                 OutputNote::Full(note) => {
                     let mut mast = note.script().mast().clone();
-                    Arc::make_mut(&mut mast).strip_decorators();
+                    Arc::make_mut(&mut mast).clear_debug_info();
                     let script = NoteScript::from_parts(mast, note.script().entrypoint());
                     let recipient =
-                        NoteRecipient::new(note.serial_num(), script, note.inputs().clone());
-                    let new_note = Note::new(note.assets().clone(), *note.metadata(), recipient);
+                        NoteRecipient::new(note.serial_num(), script, note.storage().clone());
+                    let new_note = Note::new(note.assets().clone(), note.metadata().clone(), recipient);
                     OutputNote::Full(new_note)
                 },
                 other => other.clone(),

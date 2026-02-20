@@ -1,7 +1,7 @@
 use std::fmt::{Debug, Display, Formatter};
 
 use miden_node_utils::formatting::format_opt;
-use miden_protocol::Word;
+use miden_protocol::{Felt, PrimeField64, QuotientMap, Word};
 use miden_protocol::account::{
     Account,
     AccountHeader,
@@ -16,7 +16,7 @@ use miden_protocol::asset::{Asset, AssetVault};
 use miden_protocol::block::BlockNumber;
 use miden_protocol::block::account_tree::AccountWitness;
 use miden_protocol::crypto::merkle::SparseMerklePath;
-use miden_protocol::note::{NoteExecutionMode, NoteTag};
+use miden_protocol::note::NoteTag;
 use miden_protocol::utils::{Deserializable, DeserializationError, Serializable};
 use thiserror::Error;
 
@@ -311,7 +311,8 @@ impl TryFrom<proto::account::AccountHeader> for AccountHeader {
         let code_commitment = code_commitment
             .ok_or(proto::account::AccountHeader::missing_field(stringify!(code_commitment)))?
             .try_into()?;
-        let nonce = nonce.try_into().map_err(|_e| ConversionError::NotAValidFelt)?;
+        let nonce =
+            Felt::from_canonical_checked(nonce).ok_or(ConversionError::NotAValidFelt)?;
 
         Ok(AccountHeader::new(
             account_id,
@@ -330,7 +331,7 @@ impl From<AccountHeader> for proto::account::AccountHeader {
             vault_root: Some(header.vault_root().into()),
             storage_commitment: Some(header.storage_commitment().into()),
             code_commitment: Some(header.code_commitment().into()),
-            nonce: header.nonce().as_int(),
+            nonce: header.nonce().as_canonical_u64(),
         }
     }
 }
@@ -939,12 +940,12 @@ impl TryFrom<NoteTag> for NetworkAccountPrefix {
     type Error = NetworkAccountError;
 
     fn try_from(tag: NoteTag) -> Result<Self, Self::Error> {
-        if tag.execution_mode() != NoteExecutionMode::Network || !tag.is_single_target() {
+        let tag_inner: u32 = tag.into();
+        // In protocol v0.14, NoteTag no longer encodes execution mode.
+        // A valid network account prefix requires the top 2 bits to be 0.
+        if tag_inner >> 30 != 0 {
             return Err(NetworkAccountError::InvalidExecutionMode(tag));
         }
-
-        let tag_inner: u32 = tag.into();
-        assert!(tag_inner >> 30 == 0, "first 2 bits have to be 0");
         Ok(NetworkAccountPrefix(tag_inner))
     }
 }

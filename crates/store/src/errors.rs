@@ -13,7 +13,8 @@ use miden_protocol::crypto::merkle::mmr::MmrError;
 use miden_protocol::crypto::utils::DeserializationError;
 use miden_protocol::note::{NoteId, Nullifier};
 use miden_protocol::transaction::OutputNote;
-use miden_protocol::{
+use miden_protocol::Word;
+use miden_protocol::errors::{
     AccountDeltaError,
     AccountError,
     AccountTreeError,
@@ -23,7 +24,6 @@ use miden_protocol::{
     NoteError,
     NullifierTreeError,
     StorageMapError,
-    Word,
 };
 use thiserror::Error;
 use tokio::sync::oneshot::error::RecvError;

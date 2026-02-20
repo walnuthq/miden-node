@@ -12,7 +12,6 @@ use miden_protocol::account::{
     AccountDelta,
     AccountFile,
     AccountId,
-    AccountStorage,
     AccountStorageDelta,
     AccountStorageMode,
     AccountType,
@@ -22,10 +21,11 @@ use miden_protocol::account::{
 };
 use miden_protocol::asset::{FungibleAsset, TokenSymbol};
 use miden_protocol::block::FeeParameters;
-use miden_protocol::crypto::dsa::falcon512_rpo::SecretKey as RpoSecretKey;
-use miden_protocol::{Felt, FieldElement, ONE, TokenSymbolError, ZERO};
+use miden_protocol::crypto::dsa::falcon512_poseidon2::SecretKey as RpoSecretKey;
+use miden_protocol::errors::TokenSymbolError;
+use miden_protocol::{Felt, PrimeCharacteristicRing, PrimeField64, ONE};
 use miden_standards::AuthScheme;
-use miden_standards::account::auth::AuthRpoFalcon512;
+use miden_standards::account::auth::AuthFalcon512Rpo;
 use miden_standards::account::faucets::BasicFungibleFaucet;
 use miden_standards::account::wallets::create_basic_wallet;
 use rand::distr::weighted::Weight;
@@ -159,7 +159,7 @@ impl GenesisConfig {
 
             let mut rng = ChaCha20Rng::from_seed(rand::random());
             let secret_key = RpoSecretKey::with_rng(&mut get_rpo_random_coin(&mut rng));
-            let auth = AuthScheme::RpoFalcon512 { pub_key: secret_key.public_key().into() };
+            let auth = AuthScheme::Falcon512Rpo { pub_key: secret_key.public_key().into() };
             let init_seed: [u8; 32] = rng.random();
 
             let account_type = if has_updatable_code {
@@ -217,10 +217,16 @@ impl GenesisConfig {
             let mut storage_delta = AccountStorageDelta::default();
 
             if total_issuance != 0 {
-                // slot 0
+                // Update the token_supply in the metadata slot.
+                // Metadata layout: [token_supply, max_supply, decimals, symbol]
+                let metadata_slot_name = BasicFungibleFaucet::metadata_slot();
+                let current_value = faucet_account.storage().get_item(metadata_slot_name)
+                    .expect("Faucet account should have a metadata slot");
+                let mut new_value = current_value;
+                new_value[0] = Felt::new(total_issuance);
                 storage_delta.set_item(
-                    AccountStorage::faucet_sysdata_slot().clone(),
-                    [ZERO, ZERO, ZERO, Felt::new(total_issuance)].into(),
+                    metadata_slot_name.clone(),
+                    new_value,
                 )?;
                 tracing::debug!(
                     "Reducing faucet account {faucet} for {symbol} by {amount}",
@@ -247,7 +253,7 @@ impl GenesisConfig {
 
             // sanity check the total issuance against
             let basic = BasicFungibleFaucet::try_from(&faucet_account)?;
-            let max_supply = basic.max_supply().inner();
+            let max_supply = basic.max_supply().as_canonical_u64();
             if max_supply < total_issuance {
                 return Err(GenesisConfigError::MaxIssuanceExceeded {
                     max_supply,
@@ -346,11 +352,10 @@ impl FungibleFaucetConfig {
         } = self;
         let mut rng = ChaCha20Rng::from_seed(rand::random());
         let secret_key = RpoSecretKey::with_rng(&mut get_rpo_random_coin(&mut rng));
-        let auth = AuthRpoFalcon512::new(secret_key.public_key().into());
+        let auth = AuthFalcon512Rpo::new(secret_key.public_key().into());
         let init_seed: [u8; 32] = rng.random();
 
-        let max_supply = Felt::try_from(max_supply)
-            .expect("The `Felt::MODULUS` is _always_ larger than the `max_supply`");
+        let max_supply = Felt::new(max_supply);
 
         let component = BasicFungibleFaucet::new(*symbol.as_ref(), decimals, max_supply)?;
 
@@ -451,7 +456,7 @@ impl AccountSecrets {
                 .get(&account_id)
                 .ok_or(GenesisConfigError::MissingGenesisAccount { account_id })?;
             let account_file =
-                AccountFile::new(account.clone(), vec![AuthSecretKey::RpoFalcon512(secret_key)]);
+                AccountFile::new(account.clone(), vec![AuthSecretKey::Falcon512Rpo(secret_key)]);
             Ok(AccountFileWithName { name, account_file })
         })
     }
